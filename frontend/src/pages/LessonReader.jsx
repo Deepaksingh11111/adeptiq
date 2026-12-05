@@ -28,11 +28,8 @@ export default function LessonReader() {
   const course = useFetch(`/courses/${id}`)
   const [tab, setTab] = useState('notes')
   const [draft, setDraft] = useState(null)
-  const [err, setErr] = useState(null)
+  const [, setErr] = useState(null)
   const [regenBusy, setRegenBusy] = useState('')
-  const [regenNotice, setRegenNotice] = useState('')
-  const [regenFailed, setRegenFailed] = useState(false)
-  const [retryAsset, setRetryAsset] = useState('notes')
   useEffect(() => { setTab('notes'); setDraft(null) }, [lid])
   if (loading && !data) return <Spinner />
   if (error) return <ErrorBox error={error} />
@@ -42,18 +39,17 @@ export default function LessonReader() {
   const prev = flat[idx - 1], next = flat[idx + 1]
   const canManageContent = !!course.data?.can_edit && l.kind === 'core'
   const canEdit = editMode && canManageContent
-  const contentNeedsRetry = regenFailed || /Offline generator:|produced without an AI model/i.test(l.content_md || '')
+  const contentNeedsRetry = /Offline generator:|produced without an AI model/i.test(l.content_md || '')
 
   const complete = async () => { try { await api.post(`/lessons/${lid}/complete`); await reload(); next ? nav(`/courses/${id}/lessons/${next.id}`) : nav(`/courses/${id}`) } catch (x) { setErr(x) } }
   const save = async () => { try { await api.patch(`/lessons/${lid}`, { content_md: draft }); setDraft(null); reload() } catch (x) { setErr(x) } }
   const regenerate = async (asset) => {
-    setErr(null); setRegenNotice(''); setRegenBusy(asset); setRetryAsset(asset); setRegenFailed(false)
+    setErr(null); setRegenBusy(asset)
     try {
       await api.post(`/lessons/${lid}/regenerate`, { asset })
       await reload()
-      setRegenNotice('Content generated successfully.')
     } catch (x) {
-      setRegenFailed(true)
+      // Keep the existing lesson content visible; the Retry button remains available.
     } finally { setRegenBusy('') }
   }
 
@@ -63,17 +59,9 @@ export default function LessonReader() {
       <div className="card p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex gap-1">{[['notes', 'Notes'], ['cards', 'Flashcards'], ['sheet', 'Cheat sheet']].map(([k, t]) => <button key={k} onClick={() => setTab(k)} className={`rounded px-3 py-1.5 text-sm font-medium ${tab === k ? 'bg-brand-50 text-link' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}`}>{t}</button>)}</div>
-          {canManageContent && tab === 'notes' && draft === null && <div className="flex flex-wrap gap-2"><button className="btn-ghost" disabled={!!regenBusy} onClick={() => regenerate('notes')}>{regenBusy === 'notes' ? 'Regenerating…' : '↻ Regenerate notes'}</button><button className="btn-ghost" disabled={!!regenBusy} onClick={() => regenerate('all')}>{regenBusy === 'all' ? 'Regenerating…' : 'Regenerate all content'}</button>{canEdit && <button className="btn-ghost" onClick={() => setDraft(l.content_md)}><Pencil size={14} />Edit lesson</button>}</div>}
-          {canManageContent && tab === 'cards' && <button className="btn-ghost" disabled={!!regenBusy} onClick={() => regenerate('flashcards')}>{regenBusy ? 'Regenerating…' : '↻ Regenerate flashcards'}</button>}
-          {canManageContent && tab === 'sheet' && <button className="btn-ghost" disabled={!!regenBusy} onClick={() => regenerate('cheat_sheet')}>{regenBusy ? 'Regenerating…' : '↻ Regenerate cheat sheet'}</button>}
+          {canManageContent && draft === null && <div className="flex flex-wrap gap-2"><button className="btn-ghost" disabled={!!regenBusy} onClick={() => regenerate('all')}>{regenBusy ? 'Retrying…' : '↻ Retry'}</button>{canEdit && <button className="btn-ghost" onClick={() => setDraft(l.content_md)}><Pencil size={14} />Edit lesson</button>}</div>}
         </div>
-        {contentNeedsRetry ? (
-          <div className="rounded-lg border border-amber-300 bg-amber-50 p-5 text-center dark:border-amber-800 dark:bg-amber-950">
-            {canManageContent && <button className="btn-primary" disabled={!!regenBusy} onClick={() => regenerate('all')}>{regenBusy ? 'Retrying…' : '↻ Retry'}</button>}
-          </div>
-        ) : <>
-        <ErrorBox error={err} />
-        {regenNotice && <p className="mb-3 rounded-lg bg-emerald-50 p-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{regenNotice}</p>}
+        {contentNeedsRetry ? null : <>
         {tab === 'notes' && (draft !== null ? (
           <div className="space-y-2"><textarea aria-label="Lesson markdown" rows={18} className="w-full font-mono text-sm" value={draft} onChange={(e) => setDraft(e.target.value)} /><div className="flex justify-end gap-2"><button className="btn-ghost" onClick={() => setDraft(null)}>Cancel</button><button className="btn-primary" onClick={save}>Save lesson</button></div></div>
         ) : <Markdown>{l.content_md}</Markdown>)}
