@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Colour tokens (space-separated RGB so Tailwind opacity modifiers still work).
+   The dark set is not a plain inversion: 600 stays a usable button colour,
+   300/400/700 are the light blues used for text on dark surfaces. */
+:root {
+  --brand-50: 235 243 252;  --brand-100: 214 232 249; --brand-200: 180 214 250; --brand-300: 119 183 247;
+  --brand-400: 71 158 245;  --brand-500: 40 134 222;  --brand-600: 15 108 189;   --brand-700: 17 94 163;
+  --brand-800: 15 84 140;   --brand-900: 12 59 94;    --brand-950: 8 35 56;
+  --link: 15 108 189;
+}
+.dark {
+  --brand-50: 16 33 49;     --brand-100: 18 48 74;    --brand-200: 23 68 107;    --brand-300: 119 183 247;
+  --brand-400: 71 158 245;  --brand-500: 58 148 236;  --brand-600: 31 120 200;   --brand-700: 40 134 222;
+  --brand-800: 119 183 247; --brand-900: 180 214 250; --brand-950: 8 26 42;
+  --link: 71 158 245;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { @apply bg-slate-50 text-slate-800 antialiased dark:bg-slate-950 dark:text-slate-200; }
+  a, button, input, select, textarea { @apply focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600; }
+  input, select, textarea {
+    @apply rounded border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder-slate-400 sm:text-sm
+           dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500;
+  }
+  input:focus, select:focus, textarea:focus { @apply border-brand-600 outline-none ring-1 ring-brand-600; }
+  input[type='checkbox'], input[type='radio'] { @apply h-4 w-4 p-0 accent-brand-600; }
+  h1, h2, h3 { @apply tracking-tight; }
+}
+
+@layer components {
+  .card { @apply rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900; }
+  .btn { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded px-4 py-2 text-sm font-semibold transition-colors sm:min-h-9 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
+  .btn-ghost { @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:bg-transparent dark:text-slate-100 dark:hover:bg-slate-800; }
+  .btn-danger { @apply btn bg-slate-800 text-white hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600; }
+  .label { @apply mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300; }
+  .chip { @apply inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium; }
+  .tab { @apply -mb-px border-b-2 border-transparent px-3 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100; }
+  .tab-active { @apply border-brand-600 text-slate-900 dark:text-slate-50; }
+}
+
+.prose-lesson { @apply text-[15px] sm:text-base; }
+.prose-lesson h1 { @apply mb-3 text-2xl font-semibold; }
+.prose-lesson h2 { @apply mb-2 mt-6 text-lg font-semibold; }
+.prose-lesson p, .prose-lesson li { @apply leading-relaxed; }
+.prose-lesson p { @apply mb-3; }
+.prose-lesson ul { @apply mb-3 list-disc pl-6; }
+.prose-lesson ol { @apply mb-3 list-decimal pl-6; }
+.prose-lesson a { @apply text-link underline; }
+.prose-lesson pre { @apply mb-3 overflow-x-auto rounded bg-slate-900 p-3 text-sm text-slate-100; }
+.prose-lesson code { @apply rounded bg-slate-100 px-1 py-0.5 text-[13px] dark:bg-slate-800; }
+.prose-lesson pre code { @apply bg-transparent p-0; }
+.prose-lesson blockquote { @apply mb-3 border-l-4 border-brand-600 bg-brand-50 py-1 pl-3 pr-2 text-slate-700 dark:text-slate-300; }
+.prose-lesson table { @apply mb-3 block w-full overflow-x-auto text-sm; }
+.prose-lesson th, .prose-lesson td { @apply border border-slate-300 px-2 py-1 dark:border-slate-600; }
+.prose-lesson th { @apply bg-slate-100 text-left dark:bg-slate-800; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
