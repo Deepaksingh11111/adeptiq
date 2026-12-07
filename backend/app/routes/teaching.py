@@ -7,12 +7,13 @@ from flask import Blueprint, g, request, send_file
 from werkzeug.utils import secure_filename
 
 from app.extensions import db
-from app.models import (ClassQuiz, ClassQuizAttempt, ClassQuizQuestion, ClassSubject, Notification, PublicQuizAttempt, SchoolClass,
+from app.models import (ClassQuiz, ClassQuizAttempt, ClassQuizQuestion, ClassSubject, Course, Notification, PublicQuizAttempt, SchoolClass,
                         StudentPlacement, StudyMaterial, Subject, TeacherAssignment, User, now)
 from app.routes.quizzes import _legacy_snapshot, send_report
 from app.routes.admin import get_settings
 from app.security import CSTUDENT, TEACHER, api_user, err, ok
-from app.services import classquiz, generator, quizkit
+from app.services import classquiz, generator, quizkit, kt
+from app.services.adaptive import get_state
 from app.services.syllabus import extract_pdf_text
 
 bp = Blueprint("teaching", __name__, url_prefix="/api/teaching")
@@ -771,7 +772,44 @@ def quiz_submit(qid):
         at = ClassQuizAttempt(quiz_id=q.id, student_id=g.user.id, correct_count=correct, total=total, score_pct=score,
                               answers=stored, time_s=t, snapshot_json=snap)
         db.session.add(at)
+        # Feed teacher-created classroom quizzes into the same BKT mastery engine used by
+        # self-paced course quizzes. A matching classroom course is required because
+        # KnowledgeState is scoped by (student, course, concept).
+        linked_course = Course.query.filter_by(subject_id=q.subject_id, class_id=q.class_id).order_by(Course.id.desc()).first()
+        mastery_updates = []
+        if linked_course:
+            per_topic = {}
+            for item in items:
+                tag = (item.get("concept_tag") or "").strip()
+                if not tag:
+                    continue
+                bucket = per_topic.setdefault(tag, {"correct": 0, "total": 0})
+                bucket["total"] += 1
+                bucket["correct"] += int(bool(item.get("is_correct")))
+            for tag, stats in per_topic.items():
+                state = get_state(g.user.id, linked_course.id, tag)
+                before = float(state.mastery_probability or kt.P_INIT)
+                # Apply one evidence update per question, retaining the actual answer sequence.
+                topic_items = [x for x in items if (x.get("concept_tag") or "").strip() == tag]
+                for item in topic_items:
+                    state.mastery_probability = kt.update_mastery(
+                        state.mastery_probability, bool(item.get("is_correct")),
+                        time_s=(t / max(1, total)), difficulty="medium")
+                    state.attempts_count = (state.attempts_count or 0) + 1
+                    state.correct_count = (state.correct_count or 0) + int(bool(item.get("is_correct")))
+                state.next_review_due = now() + kt.review_interval(state.mastery_probability)
+                mastery_updates.append({"topic": tag, "before": round(before, 3),
+                                        "mastery": round(state.mastery_probability, 3),
+                                        "accuracy": round(100 * stats["correct"] / stats["total"]),
+                                        "next_review_due": state.next_review_due.isoformat()})
+            if mastery_updates:
+                db.session.add(Notification(user_id=g.user.id, text="Your learning mastery was updated from " + q.title + ". Check your personalized recommendations."))
         # automatic teacher sync: the full submission is stored above; the teacher is also told
         db.session.add(Notification(user_id=q.teacher_id, text=f"{g.user.full_name} scored {round(score)}% on {q.title}."[:300]))
         db.session.commit()
-    return ok(_result(at, items, snap))
+        snap["adaptive_mastery_updates"] = mastery_updates
+        at.snapshot_json = snap
+        db.session.commit()
+    result = _result(at, items, snap)
+    result["adaptive_mastery_updates"] = (at.snapshot_json or {}).get("adaptive_mastery_updates", [])
+    return ok(result)
